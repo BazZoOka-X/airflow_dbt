@@ -1,0 +1,17 @@
+nm;filter_type;filter_column
+АМОРТИЗАЦИОННЫЕ РАСХОДЫ;NOT IN;GRUPPA_NM
+ПРОДАЖИ;NOT IN;GRUPPA_NM
+РАСХОДЫ ДЛЯ ПЕРЕВЫСТАВЛЕНИЯ;NOT IN;GRUPPA_NM
+Статьи БДДС;NOT IN;GRUPPA_NM
+Статьи бюджетов БФ;NOT IN;GRUPPA_NM
+Статьи бюджетов КВ;NOT IN;GRUPPA_NM
+Статьи бюджетов ПСП;NOT IN;GRUPPA_NM
+Статьи операционных бюджетов;NOT IN;GRUPPA_NM
+Статьи ЛПР (Закрытые);NOT IN;GRUPPA_NM
+Статьи ПСП (Закрытые);NOT IN;GRUPPA_NM
+Статьи БДР;NOT IN;GRUPPA_NM
+Проекты КВ (Закрытые);NOT IN;GRUPPA_NM
+Статьи бюджетов ЛПР;NOT IN;GRUPPA_NM
+АРХИВ;NOT IN;PODGRUPPA_NM
+КОЛЛЕКТИВНЫЙ ФОНД;NOT IN;PODGRUPPA_NM
+Статьи БДДС;NOT IN;PODGRUPPA_NM

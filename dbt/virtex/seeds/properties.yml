@@ -1,0 +1,54 @@
+version: 2
+
+seeds:
+  - name: health_metric_asc
+    config:
+      delimiter: ';'
+      column_types:
+        nm: varchar(128)
+        nmbr: integer
+  - name: list_cd_bdr_filter
+    config:
+      delimiter: ';'
+      column_types:
+        nm: varchar(128)
+        filter_type: varchar(128)
+        filter_column: varchar(128)
+  - name: ref_pl_pravila_raspred_bu 
+    config:
+      delimiter: ';'
+      column_types:
+        vid_productsii: varchar(128)
+        marj_pribil: varchar(128)
+        wow_company_prc: decimal(6,3)
+        eco_spise_prc: decimal(6,3)
+        brand_prc: decimal(6,3)
+        biznes_unit: varchar(128)
+        comment: varchar(256)
+        valid_from: date
+        valid_to: date
+  - name: ref_pl_vid_productsii_po_bu 
+    config:
+      delimiter: ';'
+      column_types:
+        napravlenie_productsii: varchar(128)
+        vid_productsii: varchar(128)
+        kanal_sbyta: varchar(128)
+        biznes_unit: varchar(128)
+  - name: ref_pl_vid_productsii_po_cm 
+    config:
+      delimiter: ';'
+      column_types:   
+        vid_productsii: varchar(128)
+        zavod_nm: varchar(128)
+        centr_masterstva: varchar(128)
+  - name: ref_pl_spravochnik_grupp
+    config:
+      delimiter: ';'
+      column_types:
+        grtmc_desc: varchar(128)
+        category: varchar(128)
+
+       
+
+

@@ -1,0 +1,37 @@
+napravlenie_productsii;vid_productsii;kanal_sbyta;biznes_unit
+B2B;СП;нет;LAV-company
+B2C;СП;нет;Коммерция и Маркетинг
+QSR;СП;QSR;QSR и СТМ продажи
+СТМ;СП;СТМ;QSR и СТМ продажи
+СТМ B2C;СП;нет;Коммерция и Маркетинг
+B2B;СП;QSR;QSR и СТМ продажи
+B2B;Вителла;HoReCa;GOURMIX HoReCa
+B2B;Товары VF;нет;LAV-company
+СТМ;Товары VF;СТМ;QSR и СТМ продажи
+B2B;Вителла;нет;LAV-company
+B2B;Вителла;QSR;QSR и СТМ продажи
+QSR;Вителла;QSR;QSR и СТМ продажи
+B2C OEM;ПА;нет;Коммерция и Маркетинг
+B2B OEM;ПА;нет;LAV-company
+B2B OEM;ПА;QSR;QSR и СТМ продажи
+B2C;Товары VF;нет;Коммерция и Маркетинг
+B2C;Вителла;нет;Коммерция и Маркетинг
+B2B;Вителла;CANDY;QSR и СТМ продажи
+СТМ;Вителла;СТМ;QSR и СТМ продажи
+B2B;Вителла;ОЗОН;Коммерция и Маркетинг
+QSR;СП;нет;QSR и СТМ продажи
+B2B OEM;ПА;HoReCa;GOURMIX HoReCa
+QSR;Вителла;HoReCa;GOURMIX HoReCa
+B2B;СП;HoReCa;GOURMIX HoReCa
+B2B;СП;СТМ;QSR и СТМ продажи
+СТМ B2C;СП;СТМ;QSR и СТМ продажи
+B2C OEM;ПА;Маркетплейс;Коммерция и Маркетинг
+B2C;Товары VF;Маркетплейс;Коммерция и Маркетинг
+B2C;СП;Маркетплейс;Коммерция и Маркетинг
+0;СП;нет;WOW-company
+B2C;Вителла;Маркетплейс;Коммерция и Маркетинг
+СТМ;СП;QSR;QSR и СТМ продажи
+HoReCa;СП;QSR;QSR и СТМ продажи
+HoReCa;Вителла;QSR;QSR и СТМ продажи
+HoReCa;СП;HoReCa;GOURMIX HoReCa
+HoReCa;Вителла;HoReCa;GOURMIX HoReCa

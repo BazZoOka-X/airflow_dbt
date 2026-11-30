@@ -1,0 +1,90 @@
+{{
+    config(
+        materialized='scd2_dm',
+        use_hash_diff=True,
+        schema='DM',
+        alias='CD_VYRUCHKA_SEBES_PRODAZH',
+        meta_schema_name='DWH_MD',
+        meta_table_name='TASK_LOAD_STAT_DATA',
+        temporary_schema = 'TEMP',
+        snapshot_source = 'CD_VYRUCHKA_SEBES_PRODAZH',
+        sequence_name='DWH_MD_LOAD_ID_SEQ',
+        primary_key_list = [
+            'DOKUMENT_UUID',
+            'ZAKAZ_KLIENTA_UUID',
+            'NOMENKLATURA_UUID',
+            'NOMENKLATURA_SERIYA_UUID' ,
+            'KHOZYAYSTVENNAYA_OPERATSIYA_NM'
+        ],
+        date_load = "'"~var('execution_date')~"'",
+        excluded_columns = ['snapshot_date']
+        )
+}}
+
+SELECT  
+    ras.PERIOD_DTTM::date as PERIOD_DT, -- Период
+    ras.KHOZYAYSTVENNAYA_OPERATSIYA_NM,
+    ras.DOKUMENT_NM,
+    ras.DOKUMENT_UUID,
+    ras.ZAKAZ_KLIENTA_NM,
+    ras.ZAKAZ_KLIENTA_UUID,
+    p.PARTNER_NM,
+    ras.PARTNER_UUID,
+    p.KANAL_SBYTA_NM, -- Канал сбыта
+    ras.KONTRAGENT_NM, 
+    ras.KONTRAGENT_UUID,
+    ras.SOGLASHENIE_NM, 
+    n.ARTIKUL_CD, -- Артикул
+    n.NOMENKLATURA_NM, -- Наименование
+    ras.NOMENKLATURA_UUID,
+    vn.VID_NOMENKLATURY_NM,
+    n.VID_NOMENKLATURY_UUID,
+    ras.SERIYA_NM as NOMENKLATURA_SERIYA_NM, -- Серия
+    ras.SERIYA_UUID as NOMENKLATURA_SERIYA_UUID,
+    n.MARKA_NM, -- Бренд
+    ras.NAPRAVLENIE_NM, -- Направление
+CASE 
+	WHEN p.KANAL_SBYTA_NM = 'CANDY' THEN 'WOW-company'
+	ELSE dtbu.BIZNES_YUNIT_NM
+END AS BIZNES_YUNIT_NM,
+    n.GRTMC_DESC, --Группа
+    n.GGRTMC_DESC, -- Подгруппа
+    n.ZAVOD_NM, -- ПУ
+    n.EDINITSA_DLYA_OTCHETOV_NM,
+    n.NETTO_AMT,
+    n.BRUTTO_AMT, --БРУТТО 
+    n.KOLICHESTVO_KOROBOK_CNT AS VLOZHIMOST_CNT,  -- Вложимость
+    ras.KOLICHESTVO_CNT AS KOLICHESTVO_CNT, 
+    ras.VYRUCHKA_AMT,
+    ras.SEBESTOIMOST_MATERIALNAYA_AMT,
+    ras.SEBESTOIMOST_PROIZV_AMT,
+    rs.SEBESTOIMOST_NA_EDINITSU_AMT,
+    rs.SEBESTOIMOST_NA_EDINITSU_AMT * ras.KOLICHESTVO_CNT as P_SEBESTOIMOST_MATERIALNAYA_AMT,  --Сумма (подменная себестоимость)
+    ras.SOGLASHENIE_UUID as SOGLASHENIE_UUID,
+    klsgls.MENEDZHER_SOGL as MENEDZHER_SOGL,
+    klsgls.BIZNES_REGION_SOGL as BIZNES_REGION_SOGL,
+    klsgls.BIZNES_REGION_RODITEL_SOGL as BIZNES_REGION_RODITEL_SOGL,
+    klsgls.BIZNES_REGION_UUID as BIZNES_REGION_UUID,
+    klsgls.MENEDZHER_UUID as MENEDZHER_UUID,
+    klsgls.BIZNES_REGION_RODITEL_UUID as BIZNES_REGION_RODITEL_UUID,
+    ras.SKLAD as SKLAD,
+    ras.SKLAD_UUID as SKLAD_UUID,
+    ras.ORGANIZATSIYA_NM,
+    ras.ORGANIZATSIYA_UUID
+FROM {{ ref('V_DDS.VYRUCHKA_SEBESTOIMOST_PRODAZH') }} ras 
+LEFT JOIN {{ ref('V_DDS.NOMENKLATURA') }} n 
+    ON ras.NOMENKLATURA_UUID = n.NOMENKLATURA_UUID
+LEFT JOIN {{ ref('V_DDS.VIDY_NOMENKLATURY') }} vn
+    ON n.VID_NOMENKLATURY_UUID = vn.VID_NOMENKLATURY_UUID
+LEFT JOIN {{ ref('V_DDS.PARTNERY') }} p 
+    ON ras.PARTNER_UUID = p.PARTNER_UUID
+LEFT JOIN {{ ref('V_DDS.SEBESTOIMOST_DLYA_PODMENY') }} rs 
+    ON date_trunc('month',ras.PERIOD_DTTM) = rs.PERIOD_DT
+AND ras.NOMENKLATURA_UUID = rs.NOMENKLATURA_UUID
+AND ras.SERIYA_UUID = rs.SERIYA_UUID
+AND ras.KHOZYAYSTVENNAYA_OPERATSIYA_NM = rs.KHOZYAYSTVENNAYA_OPERATSIYA_NM
+LEFT JOIN {{ ref('V_DDS.NAPRAVLENIYA_BIZNES_YUNITY') }} dtbu 
+    ON ras.NAPRAVLENIE_NM = dtbu.NAPRAVLENIE_TOVARA_NM
+LEFT JOIN {{ ref('V_DDS.KLIENTY_IZ_SOGLSHENIY') }} klsgls
+    ON ras.SOGLASHENIE_UUID = klsgls.SOGLASHENIE_UUID
+AND ras.PARTNER_UUID = klsgls.PARTNER_UUID

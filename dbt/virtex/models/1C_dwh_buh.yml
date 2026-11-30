@@ -1,0 +1,67 @@
+version: 2
+
+sources:
+- name: dwh_buh
+  database: dwh
+  schema: dwh_buh
+  tables:
+  - identifier: DizaynStudiya
+    name: DizaynStudiya
+  - identifier: DokhodyRaskhody
+    name: DokhodyRaskhody
+  - identifier: FizicheskieLitsa
+    name: FizicheskieLitsa
+  - identifier: GruppyFinansovogoUchetaNomenklatury
+    name: GruppyFinansovogoUchetaNomenklatury
+  - identifier: NDFLAvansovye
+    name: NDFLAvansovye
+  - identifier: Napravleniya_BiznesYUnity
+    name: Napravleniya_BiznesYUnity
+  - identifier: Nomenklatura
+    name: Nomenklatura
+  - identifier: Organizatsii
+    name: Organizatsii
+  - identifier: OstatkiPallet
+    name: OstatkiPallet
+  - identifier: OtrazhenieZarplaty
+    name: OtrazhenieZarplaty
+  - identifier: Partnery
+    name: Partnery
+  - identifier: Proizvoditeli
+    name: Proizvoditeli
+  - identifier: ProtsentRaspredeleniyaPribyli
+    name: ProtsentRaspredeleniyaPribyli
+  - identifier: ProtsentraspredeleniyaBREIN
+    name: ProtsentraspredeleniyaBREIN
+  - identifier: RaskhodyNaDostavkuKlientam
+    name: RaskhodyNaDostavkuKlientam
+  - identifier: SebestoimostDlyaPodmeny
+    name: SebestoimostDlyaPodmeny
+  - identifier: SoglasheniyaPoBYU
+    name: SoglasheniyaPoBYU
+  - identifier: SootvetstvieStatiByudzhetaStateRaskhodovDDS
+    name: SootvetstvieStatiByudzhetaStateRaskhodovDDS
+  - identifier: Sotrudniki
+    name: Sotrudniki
+  - identifier: SotrudnikiVitelly
+    name: SotrudnikiVitelly
+  - identifier: SpravochnikStatiByudzhetov
+    name: SpravochnikStatiByudzhetov
+  - identifier: StrukturaPredpriyatiya
+    name: StrukturaPredpriyatiya
+  - identifier: VidyNomenklatury
+    name: VidyNomenklatury
+  - identifier: VozmeshchaemyyNDS
+    name: VozmeshchaemyyNDS
+  - identifier: VyruchkaSebestoimostProdazh
+    name: VyruchkaSebestoimostProdazh
+  - identifier: ZakazyNaPeremeshchenie
+    name: ZakazyNaPeremeshchenie
+  - identifier: KlientyIzSoglasheniy
+    name: KlientyIzSoglasheniy
+  - identifier: StatiByudzhetov
+    name: StatiByudzhetov
+  - identifier: PostavkiSiM
+    name: PostavkiSiM
+  - identifier: Sklady
+    name: Sklady
