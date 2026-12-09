@@ -21,4 +21,4 @@ select
     cast(kanal_sbyta   as varchar(128)) as KANAL_SBYTA,
     cast(biznes_unit   as varchar(128)) as BIZNES_UNIT,
     to_date('{{ var('execution_date') }}','yyyy-mm-dd') as snapshot_date
-from {{ ref('ref_pl_vid_productsii_po_bu') }}
+from {{ source('ref_cs', 'vid_productsii_po_bu')  }}

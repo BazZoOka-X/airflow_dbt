@@ -1,6 +1,16 @@
 version: 2
 
 sources:
+- name: ref_cs
+  database: dwh
+  schema: ref_cs
+  tables:
+  - identifier: spr_nomenklature_category
+    name: spr_nomenklature_category
+  - identifier: vid_productsii_po_bu
+    name: vid_productsii_po_bu
+  - identifier: vid_productsii_po_cm
+    name: vid_productsii_po_cm
 - name: dwh_buh
   database: dwh
   schema: dwh_buh

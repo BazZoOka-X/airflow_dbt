@@ -20,4 +20,4 @@ select
     cast(grtmc_desc   as varchar(128)) as GRTMC_DESC,
     cast(category   as varchar(128)) as CATEGORY,
     to_date('{{ var('execution_date') }}','yyyy-mm-dd') as snapshot_date
-from {{ ref('ref_pl_spravochnik_grupp') }}
+from {{ source('ref_cs', 'spr_nomenklature_category') }}

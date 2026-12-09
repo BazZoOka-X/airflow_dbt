@@ -21,4 +21,4 @@ select
     cast(zavod_nm   as varchar(128)) as ZAVOD_NM,
     cast(centr_masterstva   as varchar(128)) as CENTR_MASTERSTVA,
     to_date('{{ var('execution_date') }}','yyyy-mm-dd') as snapshot_date
-from {{ ref('ref_pl_vid_productsii_po_cm') }}
+from {{ source('ref_cs','vid_productsii_po_cm') }}

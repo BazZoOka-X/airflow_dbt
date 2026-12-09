@@ -7,6 +7,7 @@ Airflow 2.10+
 
 Основная таблица "мигает" только на время swap_tables (доли секунды).
 """
+
 from datetime import datetime, timedelta
 import logging
 
@@ -32,6 +33,8 @@ CREATE TABLE IF NOT EXISTS {TARGET_TABLE} (
     id SERIAL PRIMARY KEY,
     param_1 VARCHAR(255),
     param_2 VARCHAR(255),
+    param_3 VARCHAR(255),
+    param_4 VARCHAR(255),
     parametr VARCHAR(255) NOT NULL,
     variable VARCHAR(255) NOT NULL,
     value DECIMAL(18, 2) DEFAULT 0,
@@ -45,6 +48,8 @@ CREATE INDEX IF NOT EXISTS idx_health_metrics_only_variable
 COMMENT ON TABLE {TARGET_TABLE} IS 'Агрегированные данные по выручке с кластеризацией';
 COMMENT ON COLUMN {TARGET_TABLE}.param_1  IS 'Параметр группировки 1';
 COMMENT ON COLUMN {TARGET_TABLE}.param_2  IS 'Параметр группировки 2';
+COMMENT ON COLUMN {TARGET_TABLE}.param_3  IS 'Параметр группировки 2';
+COMMENT ON COLUMN {TARGET_TABLE}.param_4  IS 'Параметр группировки 2';
 COMMENT ON COLUMN {TARGET_TABLE}.parametr IS 'Параметр даты (месяц/квартал/год)';
 COMMENT ON COLUMN {TARGET_TABLE}.variable IS 'Метрика';
 COMMENT ON COLUMN {TARGET_TABLE}.load_dt  IS 'Дата и время загрузки';
@@ -59,9 +64,9 @@ CREATE TABLE IF NOT EXISTS {STAGING_TABLE}
 
 INSERT_SQL = f"""
 INSERT INTO {STAGING_TABLE}
-    (param_1, param_2, parametr, variable, value, load_dt)
+    (param_1, param_2,param_3, param_4, parametr, variable, value)
 VALUES
-    (%s, %s, %s, %s, %s, %s)
+    (%s, %s,%s, %s, %s, %s, %s)
 """
 
 # Атомарный своп: всё в одной транзакции
@@ -69,34 +74,36 @@ SWAP_SQL = f"""
 BEGIN;
 TRUNCATE TABLE {TARGET_TABLE} RESTART IDENTITY;
 INSERT INTO {TARGET_TABLE}
-    (param_1, param_2, parametr, variable, value, load_dt, updated_dt)
+    (param_1, param_2,param_3, param_4, parametr, variable, value, load_dt, updated_dt)
 SELECT
-    param_1, param_2, parametr, variable, value, load_dt, updated_dt
+    param_1, param_2,param_3, param_4, parametr, variable, value, load_dt, updated_dt
 FROM {STAGING_TABLE};
 COMMIT;
 """
 
-NULLABLE_COLUMNS = ["param_1", "param_2"]
-NUMERIC_COLUMNS  = ["value"]
-ALL_COLUMNS      = ["param_1", "param_2", "parametr", "variable", "value"]
-INSERT_COLUMNS   = ALL_COLUMNS + ["load_dt"]
+NULLABLE_COLUMNS = ["param_1", "param_2","param_3", "param_4"]
+NUMERIC_COLUMNS = ["value"]
+ALL_COLUMNS = ["param_1", "param_2","param_3", "param_4", "parametr", "variable", "value"]
+INSERT_COLUMNS = ALL_COLUMNS
 
 DICT_OF_METRICS = {
     "prirost_weight": {
         "query": """
-            SELECT period_dt, param_1, param_2, weight, kolichestvo_cnt, vyruchka_amt,
+           SELECT period_dt, param_1, param_2,param_3, param_4,weight, kolichestvo_cnt, vyruchka_amt,
                    lfl_by_year, lfl_by_month, lfl_by_quarter, lfl_by_week,
                    month_comparison, week_comparison, quarter_comparison, year_comparison
             FROM (
                 SELECT
                     period_dt,
-                    COALESCE(zavod_nm, 'Привлеченный ассортимент') AS param_1,
-                    ggrtmc_desc AS param_2,
+                    COALESCE(zavod_nm, 'Привлеченный ассортимент') AS param_1,marka_nm as param_3,nomenklatura_nm as param_4,
+                    coalesce(category,'Нет данных')as param_2,
                     SUM(kolichestvo_cnt * netto_amt) AS weight,
                     SUM(kolichestvo_cnt / vlozhimost_cnt) AS kolichestvo_cnt,
                     SUM(vyruchka_amt) AS vyruchka_amt
-                FROM dwh_dm.cd_vyruchka_pl
-                GROUP BY period_dt, ggrtmc_desc, zavod_nm
+                FROM dwh_dm.cd_vyruchka_pl chmp left outer join (select  grtmc_desc,category FROM dwh_v_dds.ref_pl_spravochnik_grupp  ) as t2 
+on chmp.grtmc_desc=t2.grtmc_desc   
+where chmp.grtmc_desc<>'Нет данных'
+                GROUP BY period_dt, category, zavod_nm,marka_nm,nomenklatura_nm
             ) AS t1
             LEFT OUTER JOIN (
                 SELECT calendar_date, lfl_by_year, lfl_by_month, lfl_by_quarter,
@@ -106,23 +113,24 @@ DICT_OF_METRICS = {
             ) AS spr ON spr.calendar_date = t1.period_dt
         """,
         "sinonim": "weight",
-        "atrs_group_by": ["param_1", "param_2"],
-        "agg_func": {"weight": "sum"},
-    },    'Новинки':{'query':f''' select  nomenklatura_nm,min(period_dt ) as f_sale,sum(vyruchka_amt) as vyruchka_amt   
-    from dwh_dm.cd_vyruchka_pl 
-      where zavod_nm is not null 
-      group by nomenklatura_nm   ''',
-                                    'sinonim':'newbies',
-                                    'atrs_group_by':[],
-                                    'agg_func':{'vyruchka_amt':'sum','nomenklatura_nm':'nunique',
-                                                }}
+        "atrs_group_by": ["param_1", "param_2","param_3", "param_4"],
+        "agg_func": {"weight": "sum",'kolichestvo_cnt':'sum'},
+    },
+    # 'Новинки':{'query':f''' select  nomenklatura_nm,min(period_dt ) as f_sale,sum(vyruchka_amt) as vyruchka_amt
+    # from dwh_dm.cd_vyruchka_pl
+    #   where zavod_nm is not null
+    #   group by nomenklatura_nm   ''',
+    #                                 'sinonim':'newbies',
+    #                                 'atrs_group_by':[],
+    #                                 'agg_func':{'vyruchka_amt':'sum','nomenklatura_nm':'nunique',
+    # }}
 }
 
 LFL_TO_COMP = {
-    "lfl_by_year":    "year_comparison",
-    "lfl_by_month":   "month_comparison",
+    "lfl_by_year": "year_comparison",
+    "lfl_by_month": "month_comparison",
     "lfl_by_quarter": "quarter_comparison",
-    "lfl_by_week":    "week_comparison",
+    "lfl_by_week": "week_comparison",
 }
 
 
@@ -155,12 +163,12 @@ def _execute(sql: str, autocommit: bool = False) -> None:
 def process_params(metric_name: str, params: dict) -> pd.DataFrame:
     """
     Возвращает DataFrame в формате:
-    param_1, param_2, parametr, variable, value
+    param_1, param_2,param_3, param_4, parametr, variable, value
     """
-    sql      = params["query"]
+    sql = params["query"]
     group_by = list(params.get("atrs_group_by", []))
     agg_func = params.get("agg_func", {})
-    sinonim = params.get("sinonim", '')
+    sinonim = params.get("sinonim", "")
 
     logger.info("📊 Извлекаем данные для метрики '%s'", metric_name)
     df = _get_df(sql)
@@ -169,21 +177,19 @@ def process_params(metric_name: str, params: dict) -> pd.DataFrame:
         logger.warning("⚠️ Данные для '%s' не найдены", metric_name)
         return pd.DataFrame(columns=ALL_COLUMNS)
 
-    if metric_name=='Новинки':
-        df['f_sale']=pd.to_datetime(df['f_sale'],errors='coerce')
-        df['now']=datetime.now()
-        df['rz']=(df['now']-df['f_sale']).dt.days
-        df['parametr']=sinonim
-        df=df.loc[df['rz']<1000]
-        df = df.groupby(['parametr'], as_index=False).agg(agg_func)
-        df.rename(columns={'nomenklatura_nm':'uniq_nomen'},inplace=True)
-        df=pd.melt(df,id_vars=['parametr'])
+    if metric_name == "Новинки":
+        df["f_sale"] = pd.to_datetime(df["f_sale"], errors="coerce")
+        df["now"] = datetime.now()
+        df["rz"] = (df["now"] - df["f_sale"]).dt.days
+        df["parametr"] = sinonim
+        df = df.loc[df["rz"] < 1000]
+        df = df.groupby(["parametr"], as_index=False).agg(agg_func)
+        df.rename(columns={"nomenklatura_nm": "uniq_nomen"}, inplace=True)
+        df = pd.melt(df, id_vars=["parametr"])
         return df
 
-    
-    elif metric_name=='prirost_weight':
+    elif metric_name == "prirost_weight":
         combined = pd.DataFrame()
-
 
         for lfl_col, comp_col in LFL_TO_COMP.items():
             if lfl_col not in df.columns or comp_col not in df.columns:
@@ -210,12 +216,11 @@ def process_params(metric_name: str, params: dict) -> pd.DataFrame:
             return pd.DataFrame(columns=ALL_COLUMNS)
 
         combined = combined.melt(
-            id_vars=["param_1", "param_2", "parametr"],
+            id_vars=["param_1", "param_2","param_3", "param_4", "parametr"],
             var_name="variable",
             value_name="value",
         )
 
-       
         return combined[INSERT_COLUMNS]
 
 
@@ -238,8 +243,8 @@ def _insert_df_to_staging(df: pd.DataFrame) -> int:
         with conn.cursor() as cur:
             batch_size = 1000
             for i in range(0, len(records), batch_size):
-                cur.executemany(INSERT_SQL, records[i:i + batch_size])
-                total_loaded += len(records[i:i + batch_size])
+                cur.executemany(INSERT_SQL, records[i : i + batch_size])
+                total_loaded += len(records[i : i + batch_size])
         conn.commit()
     except Exception:
         conn.rollback()
@@ -277,17 +282,21 @@ def load_to_staging(**context) -> int:
 
             result_df = process_params(metric_name, params)
             for col in NUMERIC_COLUMNS:
-                result_df[col] = pd.to_numeric(result_df[col], errors="coerce").fillna(0)
-            
-                result_df = result_df.dropna(subset=["parametr", "variable"])
-                result_df["parametr"] = result_df["parametr"].astype(str)
-                result_df["variable"] = result_df["variable"].astype(str)
-        
-                for col in NULLABLE_COLUMNS:
-                    if col in result_df.columns:
-                        result_df[col] = result_df[col].where(pd.notnull(result_df[col]), None)
-        
-                result_df["load_dt"] = datetime.now()
+                result_df[col] = pd.to_numeric(result_df[col], errors="coerce").fillna(
+                    0
+                )
+
+            result_df = result_df.dropna(subset=["parametr", "variable"])
+            result_df["parametr"] = result_df["parametr"].astype(str)
+            result_df["variable"] = result_df["variable"].astype(str)
+
+            for col in NULLABLE_COLUMNS:
+                if col in result_df.columns:
+                    result_df[col] = result_df[col].where(
+                        pd.notnull(result_df[col]), None
+                    )
+
+            result_df["load_dt"] = datetime.now()
 
             if result_df.empty:
                 logger.warning("⚠️ '%s' — пустой результат", metric_name)
@@ -341,7 +350,7 @@ def swap_tables() -> None:
 
 def cleanup_staging() -> None:
     """Опционально: чистит staging после успешного свопа."""
-    _execute(f"TRUNCATE TABLE {STAGING_TABLE} RESTART IDENTITY")
+    _execute(f"DROP TABLE {STAGING_TABLE} ")
     logger.info("🧹 Staging %s очищен после свопа", STAGING_TABLE)
 
 
@@ -384,7 +393,7 @@ with DAG(
 ) as dag:
 
     start = EmptyOperator(task_id="start")
-    end   = EmptyOperator(task_id="end")
+    end = EmptyOperator(task_id="end")
 
     t_ensure = PythonOperator(
         task_id="ensure_tables",

@@ -27,27 +27,6 @@ seeds:
         comment: varchar(256)
         valid_from: date
         valid_to: date
-  - name: ref_pl_vid_productsii_po_bu 
-    config:
-      delimiter: ';'
-      column_types:
-        napravlenie_productsii: varchar(128)
-        vid_productsii: varchar(128)
-        kanal_sbyta: varchar(128)
-        biznes_unit: varchar(128)
-  - name: ref_pl_vid_productsii_po_cm 
-    config:
-      delimiter: ';'
-      column_types:   
-        vid_productsii: varchar(128)
-        zavod_nm: varchar(128)
-        centr_masterstva: varchar(128)
-  - name: ref_pl_spravochnik_grupp
-    config:
-      delimiter: ';'
-      column_types:
-        grtmc_desc: varchar(128)
-        category: varchar(128)
 
        
 
