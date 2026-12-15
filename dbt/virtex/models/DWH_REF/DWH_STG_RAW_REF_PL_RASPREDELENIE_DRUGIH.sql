@@ -18,10 +18,9 @@
 
 select
     cast(princip_raspredeleniya   as varchar(128)) as PRINCIP_RASPREDELENIYA,
-    cast(centr   as varchar(128)) as CENTR,
-    cast(biznes_unit_nm   as varchar(128)) as BIZNES_UNIT_NM,
+    cast(centr_nm   as varchar(128)) as CENTR_NM,
+    cast(biznes_yunit_nm   as varchar(128)) as BIZNES_YUNIT_NM,
     cast(dtm as date ) as DTM,
-    cast(biznes_unit_nm   as varchar(128)) as BIZNES_UNIT_NM,
     cast(value as numeric(38,3)) as VALUE,
     to_date('{{ var('execution_date') }}','yyyy-mm-dd') as snapshot_date
 from {{ source('ref_cs','pl_raspredelenie_drugih') }}

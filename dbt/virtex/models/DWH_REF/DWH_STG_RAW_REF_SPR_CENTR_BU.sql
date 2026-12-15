@@ -17,7 +17,7 @@
 }}
 
 select
-    cast(biznes_unit_nm   as varchar(128)) as BIZNES_UNIT_NM,
-    cast(centr_nm   as varchar(128)) as CENTR_MASTERSTVA,
+    cast(biznes_yunit_nm   as varchar(128)) as BIZNES_YUNIT_NM,
+    cast(centr   as varchar(128)) as CENTR_NM,
     to_date('{{ var('execution_date') }}','yyyy-mm-dd') as snapshot_date
 from {{ source('ref_cs','spr_centr_bu') }}

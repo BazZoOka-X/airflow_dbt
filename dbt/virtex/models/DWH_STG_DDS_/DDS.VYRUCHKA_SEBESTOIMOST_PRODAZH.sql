@@ -9,7 +9,7 @@
         temporary_schema = 'TEMP',
         snapshot_source = 'VYRUCHKA_SEBESTOIMOST_PRODAZH',
         sequence_name='DWH_MD_LOAD_ID_SEQ',
-        primary_key_list=['DOKUMENT_UUID','NOMENKLATURA_UUID','SERIYA_UUID','ZAKAZ_KLIENTA_UUID','KHOZYAYSTVENNAYA_OPERATSIYA_NM'],
+        primary_key_list=['DOKUMENT_UUID','NOMENKLATURA_UUID','SERIYA_UUID','ZAKAZ_KLIENTA_UUID','KHOZYAYSTVENNAYA_OPERATSIYA_NM','SKLAD_UUID','SOGLASHENIE_UUID'],
         date_load = "'"~var('execution_date')~"'",
         excluded_columns = ['snapshot_date']
         )

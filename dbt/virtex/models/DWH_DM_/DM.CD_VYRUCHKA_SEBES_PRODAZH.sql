@@ -14,7 +14,7 @@
             'ZAKAZ_KLIENTA_UUID',
             'NOMENKLATURA_UUID',
             'NOMENKLATURA_SERIYA_UUID' ,
-            'KHOZYAYSTVENNAYA_OPERATSIYA_NM'
+            'KHOZYAYSTVENNAYA_OPERATSIYA_NM','SKLAD_UUID','SOGLASHENIE_UUID'
         ],
         date_load = "'"~var('execution_date')~"'",
         excluded_columns = ['snapshot_date']

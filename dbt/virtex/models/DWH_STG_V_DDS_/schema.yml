@@ -1,0 +1,7 @@
+models:
+  - name: V_DDS.DIZAYN_STUDIYA
+    description: "Таблица заказов клиентов."
+    columns:
+      - name: BIZNES_YUNIT_NM
+        description: "Наименование бизнес юнита"
+      

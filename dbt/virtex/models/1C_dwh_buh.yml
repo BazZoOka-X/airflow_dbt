@@ -11,10 +11,18 @@ sources:
     name: vid_productsii_po_bu
   - identifier: vid_productsii_po_cm
     name: vid_productsii_po_cm
+  - identifier: ref_pl_pravila_raspred_bu
+    name: ref_pl_pravila_raspred_bu
+  - identifier: spr_centr_bu
+    name: spr_centr_bu
+  - identifier: pl_raspredelenie_drugih
+    name: pl_raspredelenie_drugih
 - name: dwh_buh
   database: dwh
   schema: dwh_buh
   tables:
+  - identifier: TSenyNomenklatury
+    name: TSenyNomenklatury
   - identifier: DizaynStudiya
     name: DizaynStudiya
   - identifier: DokhodyRaskhody
@@ -75,3 +83,5 @@ sources:
     name: PostavkiSiM
   - identifier: Sklady
     name: Sklady
+  - identifier: VypuskProduktsii
+    name: VypuskProduktsii
