@@ -13,14 +13,7 @@
     }
     )
 }}
-	"Period" timestamp(0) NULL,
-	"Nomenklatura" varchar(4000) NULL,
-	"PodrazdelenieIzgotovitel" varchar(4000) NULL,
-	"Vypushcheno" numeric(38, 3) NULL,
-	"VypushchenoNetto" numeric(38, 6) NULL,
-	"Nomenklatura_GUID" uuid NULL,
-	"PodrazdelenieIzgotovitel_GUID" uuid NULL,
-);
+
 
 
 select 

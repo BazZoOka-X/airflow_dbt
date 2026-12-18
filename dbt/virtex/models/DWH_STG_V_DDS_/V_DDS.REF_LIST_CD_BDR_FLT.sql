@@ -2,6 +2,7 @@
     config(
         materialized = 'view',
         schema='V_DDS',
+        tags=['ref'],
         alias = 'REF_LIST_CD_BDR_FLT'
     )
 }}

@@ -14,15 +14,6 @@
         excluded_columns = ['snapshot_date']
         )
 
-        PERIOD_DT,
-    cast("Nomenklatura" as text) as NOMENKLATURA_NM,
-    cast("PodrazdelenieIzgotovitel" as text) as PODRAZDELENIE_IZGOTOVITEL_NM,
-    cast("Vypushcheno" as numeric(38,3)) as VYPUSHCHENO_AMT,
-    cast("VypushchenoNetto" as numeric(38,3) ) as VYPUSHCHENO_NETTO_AMT,
-    cast("Nomenklatura_GUID" as uuid) as NOMENKLATURA_UUID,
-    cast("PodrazdelenieIzgotovitel_GUID" as uuid) as PODRAZDELENIE_IZGOTOVITEL_UUID,
-
-
 }}
 select 
     PERIOD_DT,

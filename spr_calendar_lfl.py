@@ -30,7 +30,6 @@ def calendar_days(s: datetime, do: datetime, cols_for_return: list = []):
     df['segodnya'] = today
     df['data_segodnya'] = df['segodnya'] == df['date']
     df.drop(columns=['segodnya'], inplace=True)
-
     # ---- базовые атрибуты даты ----
     dict_month_name={1:{'f':'Январь','sec':'Января'},
                      2:{'f':'Февраль','sec':'Февраля'},
@@ -49,7 +48,8 @@ def calendar_days(s: datetime, do: datetime, cols_for_return: list = []):
     df['week_day'] = df['date'].dt.weekday            # 0=Пн … 6=Вс
     df['date_inverse'] = df['date'].apply(lambda x: x.strftime('%d.%m.%Y'))
     df['date_named_full'] = df['date'].apply(lambda x: x.strftime('%d ')+dict_month_name.get(int(x.month),{}).get('sec','None')+x.strftime(' %Y'))
-    df['month_name'] = df['date'].apply(lambda x: dict_month_name.get(int(x.month),{}).get('f','None'))
+    df['month_name']= df['date'].apply(lambda x: dict_month_name.get(int(x.month),{}).get('f','None'))
+    df['month_name_asc'] = df['date'].apply(lambda x: str('0'+str(int(x.month)) if int(x.month)<10 else str(x.month))+'.'+dict_month_name.get(int(x.month),{}).get('f','None'))
     df['start_of_month'] = df['date'].apply(lambda x: (x - relativedelta(days=x.day)))
     df['end_of_month'] = df['date'].apply(
         lambda x: (x - relativedelta(day=1) + relativedelta(months=+1) - relativedelta(days=1)))
@@ -71,7 +71,6 @@ def calendar_days(s: datetime, do: datetime, cols_for_return: list = []):
     df['day_of_year'] = df['date'].dt.dayofyear
     df['lfl_by_year'] = df['day_of_year'] < today_doy
     df['lfl_by_month'] = df['date'].dt.day < today_dom
-
     df['quarter_number'] = (df['month_number'] - 1) // 3 + 1
     df['quarter_start'] = df['date'].apply(
         lambda x: pd.Timestamp(year=x.year, month=(x.month - 1) // 3 * 3 + 1, day=1)
@@ -168,6 +167,11 @@ def calendar_days(s: datetime, do: datetime, cols_for_return: list = []):
             return 'pg_1'
 
     df['year_comparison']=df.apply(_year_flag,axis=1)
+    # start_of_year,quarter_nmb_year
+    df['start_of_year']=df['date'].apply(lambda x: (x - relativedelta(day=1)-relativedelta(month=1)))
+    df['quarter_nmb_year_start']=df['date'].dt.normalize() - pd.offsets.QuarterBegin(startingMonth=1)
+    df['quarter_nmb_year']=df['date'].dt.to_period('Q').astype('str')
+
     # ---- приведение типов и возврат ----
     df['date'] = df['date'].dt.date
 
@@ -196,6 +200,7 @@ def build_and_load_calendar_lfl(**context):
         'date_inverse',
         'date_named_full',
         'month_name',
+        'month_name_asc',
         'start_of_month',
         'end_of_month',
         'last_day_in_month',
@@ -212,7 +217,10 @@ def build_and_load_calendar_lfl(**context):
         'iso_week',
         'week_comparison',
         'quarter_comparison',
-        'year_comparison'
+        'year_comparison',
+        'start_of_year',
+        'quarter_nmb_year_start',
+        'quarter_nmb_year'
     ]
 
     df = calendar_days(start_date, end_date, cols_for_return=all_columns)
@@ -247,6 +255,7 @@ def build_and_load_calendar_lfl(**context):
                 date_inverse       TEXT,
                 date_named_full    TEXT,
                 month_name         TEXT,
+                month_name_asc     TEXT,
                 start_of_month     DATE,
                 end_of_month       DATE,
                 last_day_in_month  BOOLEAN,
@@ -263,20 +272,24 @@ def build_and_load_calendar_lfl(**context):
                 iso_week           INTEGER,
                 week_comparison    TEXT,
                 quarter_comparison TEXT,
-                year_comparison TEXT );
+                year_comparison TEXT ,
+                start_of_year DATE,
+                quarter_nmb_year_start DATE,
+                quarter_nmb_year TEXT);
         """)
 
         insert_sql = """
             INSERT INTO dwh_serving.caledar_lfl (
                 calendar_date, data_segodnya, month_number, year_number, week_day,
-                date_inverse, date_named_full, month_name, start_of_month, end_of_month,
+                date_inverse, date_named_full, month_name, month_name_asc,start_of_month, end_of_month,
                 last_day_in_month, last_day_in_week, day_of_year, lfl_by_year, lfl_by_month,
                 quarter_number, day_in_quarter, lfl_by_quarter, lfl_by_week,
-                month_comparison, iso_year, iso_week, week_comparison, quarter_comparison,year_comparison
+                month_comparison, iso_year, iso_week, week_comparison, quarter_comparison,year_comparison,start_of_year,
+                quarter_nmb_year_start,quarter_nmb_year
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
             ON CONFLICT (calendar_date) DO UPDATE SET
                 data_segodnya      = EXCLUDED.data_segodnya,
@@ -286,6 +299,7 @@ def build_and_load_calendar_lfl(**context):
                 date_inverse       = EXCLUDED.date_inverse,
                 date_named_full    = EXCLUDED.date_named_full,
                 month_name         = EXCLUDED.month_name,
+                month_name_asc     = EXCLUDED.month_name_asc,
                 start_of_month     = EXCLUDED.start_of_month,
                 end_of_month       = EXCLUDED.end_of_month,
                 last_day_in_month  = EXCLUDED.last_day_in_month,
@@ -302,7 +316,10 @@ def build_and_load_calendar_lfl(**context):
                 iso_week           = EXCLUDED.iso_week,
                 week_comparison    = EXCLUDED.week_comparison,
                 quarter_comparison = EXCLUDED.quarter_comparison,
-                year_comparison    = EXCLUDED.year_comparison;
+                year_comparison    = EXCLUDED.year_comparison,
+                start_of_year      = EXCLUDED.start_of_year,
+                quarter_nmb_year_start=EXCLUDED.quarter_nmb_year_start,
+                quarter_nmb_year   =EXCLUDED.quarter_nmb_year;
         """
         cursor.executemany(insert_sql, rows)
         connection.commit()

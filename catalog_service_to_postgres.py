@@ -59,21 +59,46 @@ dct_catalog = {
         "schema": "ref_cs",
         "cols_create": """
             princip_raspredeleniya   varchar(128) NULL,
-            centr         varchar(128) NULL,
-            biznes_unit_nm varchar(128) NULL,
+            centr_nm        varchar(128) NULL,
+            biznes_yunit_nm varchar(128) NULL,
             dtm Date NOT NULL,
             value Decimal(9,3)
         """,
-        "cols_need": ["princip_raspredeleniya", "centr", "biznes_unit_nm","dtm","value"],},
+        'rename_cols':{'centr':'centr_nm','biznes_unit_nm':'biznes_yunit_nm'},
+        "cols_need": ["princip_raspredeleniya", "centr_nm", "biznes_yunit_nm","dtm","value"],},
     'spr_centr_bu':{"table_name": "spr_centr_bu",
             "schema": "ref_cs",
             "cols_create": """
-             biznes_unit_nm varchar(128) NULL,
-             centr_nm         varchar(128) NULL
+             biznes_yunit_nm varchar(128) NULL,
+             centr         varchar(128) NULL
             """,
-            "cols_need": ["biznes_unit_nm", "centr_nm"],
-        
-    }
+            "cols_need": ["biznes_yunit_nm", "centr"],
+                },
+    'out_spr_cities_static':{"table_name": "out_spr_cities_static",
+            "schema": "ref_cs",
+            "cols_create": """
+             city_nm varchar(128) NULL,
+             state_nm         varchar(128) NULL,
+             citizen_cnt NUMERIC(18, 2)
+            """,
+            "cols_need": ["city_nm", "state_nm","citizen_cnt"],},
+    'out_spr_salary':{"table_name": "out_spr_salary",
+            "schema": "ref_cs",
+            "cols_create": """
+             subject_nm varchar(128) NULL,
+             salary_avg         NUMERIC(18, 2),
+             pension_avg NUMERIC(18, 2),
+             okrug_nm varchar(128) NULL
+            """,
+            "cols_need": ["subject_nm", "salary_avg","pension_avg","okrug_nm"],},
+    'health_metrics_manual_measures':{'table_name':'health_metrics_manual_measures',
+                             "schema": "ref_cs",
+                            "cols_create": """ 
+                            comment TEXT,  
+                            measure_nm varchar(128) NULL     ,
+                            "value" NUMERIC(18, 3),
+                            measure_type varchar(128) NULL   """    ,
+                             "cols_need": ["comment", "measure_nm","value","measure_type"],}
 }
 
 
@@ -90,9 +115,12 @@ def _fetch_snapshot(catalog_code: str) -> dict:
     return resp.json()
 
 
-def obrabotat_json(json_file: dict, cols_need: list[str]) -> pd.DataFrame:
+def obrabotat_json(json_file: dict, cols_need: list[str],rename_cols:dict) -> pd.DataFrame:
     df = pd.json_normalize(json_file.get("rows") or [])
+    logger.info(f'{df.columns}')
     df.columns = [str(x).replace("data.", "") for x in df.columns]
+    if rename_cols:
+        df.rename(columns=rename_cols,inplace=True)
     if cols_need:
         df = df[cols_need]
     return df
@@ -105,11 +133,11 @@ def load_catalog(catalog_code: str, **context) -> None:
     table_name = params["table_name"]
     cols_create = params["cols_create"]
     cols_need = params["cols_need"]
-
+    rename_cols=params.get("rename_cols",{})
     logger.info("Получаем данные для справочника %s", catalog_code)
     json_file = _fetch_snapshot(catalog_code)
 
-    df = obrabotat_json(json_file, cols_need)
+    df = obrabotat_json(json_file, cols_need,rename_cols)
     if df.empty:
         logger.warning("Справочник %s пуст — пропускаем", catalog_code)
         return
@@ -145,7 +173,7 @@ default_args = {
     "owner": "sas",
     "depends_on_past": False,
     "start_date": datetime(2026, 12, 6),
-    "retries": 2,
+    "retries": 1,
     "retry_delay": timedelta(minutes=2),
 }
 
@@ -153,7 +181,7 @@ with DAG(
     dag_id="catalog_service_to_postgres",
     default_args=default_args,
     description="Забор справочников из Catalog Service в PostgreSQL",
-    schedule="0 4,12 * * *",
+    schedule="0 0,4,12 * * *",
     catchup=False,
     max_active_runs=1,
     tags=["catalog-service", "dwh"],

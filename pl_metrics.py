@@ -1,8 +1,4 @@
-"""
-DAG для загрузки всех месяцев 2026 года помесячно в одном запуске
-Запрос: агрегированные данные по выручке из dwh_dm.cd_vyruchka_pl
-Airflow 2.10+
-"""
+""" """
 
 from datetime import datetime, timedelta
 import logging
@@ -15,11 +11,15 @@ from airflow.providers.postgres.operators.postgres import PostgresOperator
 from airflow.operators.python import PythonOperator
 from airflow.operators.empty import EmptyOperator
 from airflow.exceptions import AirflowException
+import pendulum
+
+local_tz = pendulum.timezone('Asia/Novosibirsk')
+
 
 default_args = {
     "owner": "adm",
     "depends_on_past": False,
-    "start_date": datetime(2026, 8, 3),
+    "start_date": pendulum.datetime(2026, 12, 14, tz=local_tz),
     # 'email_on_failure': True,
     # 'email_on_retry': False,
     # 'email': ['xttbevr@gmail.com'],
@@ -32,7 +32,7 @@ dag = DAG(
     dag_id="pl_metrics",
     default_args=default_args,
     description="Сбор доходов для PL",
-    schedule=None,  # Только ручной запуск
+    schedule='0 8 * * * ',  # Только ручной запуск
     tags=["pl", "dwh_serving"],
     max_active_runs=1,
     doc_md="""
@@ -218,9 +218,40 @@ group by dtm,doc,biznes_yunit_nm,statya_byudzheta_nm  """,
         "dropna_cols": [],
     },
     "sklady_hranenie": {
-        "query": f""" SELECT date_trunc('month',period_dt )::date as dtm, 
-    SUM(summa_amt) as summa ,gruppa as gruppa_nm,podgruppa as podgruppa_nm,tsentrmasterstva as statya_nm ,coalesce(replace(biznesyunit,'QSR и СТМ продажи','QSR и СТМ'),'Не определено')  as biznes_yunit_nm
-FROM dwh_v_dds.sklady  group by gruppa,tsentrmasterstva,dtm,biznesyunit,podgruppa """,
+        "query": f""" WITH agg AS (
+    SELECT
+        date_trunc('month', period_dt)::date AS dtm,
+        gruppa,
+        podgruppa,
+        tsentrmasterstva,
+        COALESCE(
+            REPLACE(biznesyunit, 'QSR и СТМ продажи', 'QSR и СТМ'),
+            'Не определено'
+        ) AS biznesyunit,
+        SUM(summa_amt) AS summa
+    FROM dwh_v_dds.sklady
+    GROUP BY 1, 2, 3, 4, 5
+)
+SELECT
+    dtm,
+    'ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ' AS vid,
+    summa,
+    gruppa          AS gruppa_nm,
+    podgruppa       AS podgruppa_nm,
+    tsentrmasterstva AS statya_nm,
+    biznesyunit     AS biznes_yunit_nm
+FROM agg
+UNION ALL
+SELECT
+    dtm,
+    'ДОХОДЫ' AS vid,
+    summa,
+    gruppa          AS gruppa_nm,
+    podgruppa       AS podgruppa_nm,
+    biznesyunit     AS statya_nm,          
+    tsentrmasterstva AS biznes_yunit_nm  
+FROM agg
+ORDER BY dtm, vid, gruppa_nm, biznes_yunit_nm, statya_nm, podgruppa_nm;""",
         "rename_cols": None,
         "vid": "ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ",
         "dropna_cols": [],
@@ -229,35 +260,54 @@ FROM dwh_v_dds.sklady  group by gruppa,tsentrmasterstva,dtm,biznesyunit,podgrupp
         "query": f""" select date_trunc('month',period_dt )::date as dtm,biznes_yunit_dlya_pechati_nm as  biznes_yunit_nm  ,
     statya_byudzheta_gruppa_nm as vid ,statya_byudzheta_podgruppa_nm as gruppa_nm,SUM(summa_amt) as summa
 from dwh_v_dm.cd_bdr cb    
-where  statya_byudzheta_gruppa_nm in  ('РАСХОДЫ НА ПРОЕКТЫ','РАСХОДЫ НА НАЛОГИ И СБОРЫ')   and biznes_yunit_dlya_pechati_nm is not NULL
+where  statya_byudzheta_gruppa_nm = 'РАСХОДЫ НА ПРОЕКТЫ'   and biznes_yunit_dlya_pechati_nm is not NULL
 group by  dtm, biznes_yunit_dlya_pechati_nm ,statya_byudzheta_gruppa_nm,statya_byudzheta_podgruppa_nm """,
         "rename_cols": None,
-        "vid": None,
+        "vid": 'РАСХОДЫ НА ПРОЕКТЫ',
         "dropna_cols": [],
     },
     "rashodi_drugih": {
-        "query": f"""  select biznes_unit_nm_2, t1.dtm  as dtm,'РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ' as gruppa_nm, centr as podgruppa_nm  ,biznes_unit_nm as biznes_yunit_nm,statya_byudzheta_podgruppa_nm,(summa*value) as summa  FROM(
-SELECT
-                date_trunc('month', period_dt)::date AS dtm,
-                coalesce(replace(biznes_yunit_dlya_pechati_nm,'QSR и СТМ продажи','QSR и СТМ'),'Не определено') AS biznes_yunit_dlya_pechati_nm,statya_byudzheta_podgruppa_nm,
-                SUM(summa_amt) AS summa
-            FROM dwh_v_dm.cd_bdr
-            where period_dt::date>='2026-01-01'::date  
-            GROUP BY
-                date_trunc('month', period_dt)::date,
-                biznes_yunit_dlya_pechati_nm,statya_byudzheta_podgruppa_nm) as t1 
-                left join (SELECT centr, biznes_unit_nm, dtm, value
-FROM ref_cs.pl_raspredelenie_drugih where princip_raspredeleniya ='Доля' )  as t23 on t1.biznes_yunit_dlya_pechati_nm=t23.centr and t1.dtm=t23.dtm
-left join (SELECT centr as centr_2, biznes_unit_nm as biznes_unit_nm_2, dtm 
-FROM ref_cs.pl_raspredelenie_drugih where princip_raspredeleniya ='Доля' )  as t24 on t23.biznes_unit_nm=t24.centr_2 and t1.dtm=t24.dtm
-where biznes_unit_nm is not null  """,
+        "query": f"""  select t24.biznes_unit_nm_2,
+       t1.dtm,
+       'РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ' as gruppa_nm,
+       t23.centr                          as podgruppa_nm,
+       t23.biznes_unit_nm                 as biznes_yunit_nm,
+       t1.statya_byudzheta_podgruppa_nm,
+       t1.summa * t23.value               as summa
+from (
+    select date_trunc('month', period_dt)::date as dtm,
+           coalesce(replace(biznes_yunit_dlya_pechati_nm, 'QSR и СТМ продажи', 'QSR и СТМ'),
+                    'Не определено')            as biznes_yunit_dlya_pechati_nm,
+           statya_byudzheta_podgruppa_nm,
+           sum(summa_amt)                       as summa
+    from dwh_v_dm.cd_bdr
+    where period_dt::date >= '2026-01-01'::date
+    group by date_trunc('month', period_dt)::date,
+             biznes_yunit_dlya_pechati_nm,
+             statya_byudzheta_podgruppa_nm
+) as t1
+join (
+    select centr_nm as centr, biznes_yunit_nm as biznes_unit_nm, dtm, value
+    from dwh_v_dds.ref_pl_raspredelenie_drugih
+    where princip_raspredeleniya = 'Доля'
+) as t23
+    on t1.biznes_yunit_dlya_pechati_nm = t23.centr
+   and t1.dtm = t23.dtm
+left join (
+    select centr_nm as centr_2, biznes_yunit_nm as biznes_unit_nm_2, dtm
+    from dwh_v_dds.ref_pl_raspredelenie_drugih
+    where princip_raspredeleniya = 'Доля'
+) as t24
+    on t23.biznes_unit_nm = t24.centr_2
+   and t1.dtm = t24.dtm
+order by t1.dtm, t1.biznes_yunit_dlya_pechati_nm, t1.statya_byudzheta_podgruppa_nm  """,
         "rename_cols": None,
         "vid": "ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ",
         "dropna_cols": [],
     },
     "rashodi_drugih_summa": {
-        "query": f"""  SELECT centr as podgruppa_nm, biznes_unit_nm as biznes_yunit_nm , 'РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ' as gruppa_nm,dtm, value as summa
-FROM ref_cs.pl_raspredelenie_drugih where princip_raspredeleniya ='Сумма'   """,
+        "query": f"""  SELECT centr_nm as podgruppa_nm, biznes_yunit_nm as biznes_yunit_nm , 'РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ' as gruppa_nm,dtm, value as summa
+FROM dwh_v_dds.ref_pl_raspredelenie_drugih where princip_raspredeleniya ='Сумма'  """,
         "rename_cols": None,
         "vid": "ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ",
         "dropna_cols": [],
@@ -266,17 +316,26 @@ FROM ref_cs.pl_raspredelenie_drugih where princip_raspredeleniya ='Сумма'  
 
 # where date_trunc('month',period_dt )='2026-01-01'
 
+
 def calculated_another_bu(df):
     print(df)
-    lst_centrov=df['podgruppa_nm'].drop_duplicates().to_list()
-    df_centrs=df.copy(deep=True)
-    df_centrs=df_centrs.loc[df_centrs['biznes_yunit_nm'].isin(lst_centrov)]
-    df_centrs=df_centrs.loc[df_centrs['biznes_yunit_nm']=='Закупки НСК']
-    df_centrs.rename(columns={'podgruppa_nm':'dop_param','biznes_yunit_nm':'podgruppa_nm','biznes_unit_nm_2':'biznes_yunit_nm'},inplace=True)
-    
-    df=pd.concat([df,df_centrs  ],axis=0)
-    df['vid']='ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ'
+    lst_centrov = df["podgruppa_nm"].drop_duplicates().to_list()
+    df_centrs = df.copy(deep=True)
+    df_centrs = df_centrs.loc[df_centrs["biznes_yunit_nm"].isin(lst_centrov)]
+    df_centrs = df_centrs.loc[df_centrs["biznes_yunit_nm"] == "Закупки НСК"]
+    df_centrs.rename(
+        columns={
+            "podgruppa_nm": "dop_param",
+            "biznes_yunit_nm": "podgruppa_nm",
+            "biznes_unit_nm_2": "biznes_yunit_nm",
+        },
+        inplace=True,
+    )
+
+    df = pd.concat([df, df_centrs], axis=0)
+    df["vid"] = "ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ"
     return df
+
 
 def obrabotat_cv_sebes(df) -> pd.DataFrame:
     base_df = pd.DataFrame(columns=[ALL_COLUMNS])
@@ -500,8 +559,8 @@ def process_part(name_part, part_params, **context):
 
     elif name_part == "dohodi_iz_bdr":
         df = bdr_dohodi(df=df)
-    elif name_part=='rashodi_drugih':
-        df=calculated_another_bu(df=df)
+    elif name_part == "rashodi_drugih":
+        df = calculated_another_bu(df=df)
 
     logging.info("✅ Извлечено %d записей за %s", len(df), name_part)
     if vid is not None and "vid" not in df.columns:
@@ -624,6 +683,22 @@ def load_df(df):
 
 
 def calculated_metrics(df):
+    
+####Получаем БЮ ЦЭ и ЦВ
+    query_cv_ce = f""" select biznes_yunit_nm
+            from dwh_v_dds.ref_spr_centr_bu
+            where centr_nm in ('Центр мастерства','Центр волшебства') """
+    pg_hook = PostgresHook(postgres_conn_id="postgres_conn")
+    try:
+        logging.info("📊 Извлекаем данные бю по ЦЕНТРАМ")
+        df_ce = pg_hook.get_pandas_df(query_cv_ce)
+    except Exception as e:
+        logging.error("Ошибка извлечения бю по ЦЕНТРАМ", str(e)[:500])
+        raise AirflowException(f"Ошибка извлечения  бю по ЦЕНТРАМ : {e}")
+
+    lst_cm_cv = df_ce["biznes_yunit_nm"].drop_duplicates().to_list()
+        
+        
     # ВАЛОВАЯ ПРИБЫЛЬ='ДОХОД'+'ВОЗМЕЩЕННЫЙ НДС'-'СЕБЕСТОИМОСТЬ'
     df_valov_pribil = df.copy(deep=True)
 
@@ -633,6 +708,17 @@ def calculated_metrics(df):
     df_valov_pribil = df_valov_pribil.groupby(
         ["dtm", "vid", "biznes_yunit_nm"], as_index=False
     ).agg({"summa": "sum"})
+    ####Операционная прибыль у ЦЭ если нет ДОХОДА то убрать.
+    spisok_s_dohodom=df_valov_pribil.loc[(df_valov_pribil['vid']=='ДОХОДЫ')&(df_valov_pribil['summa']>=0),'biznes_yunit_nm'].drop_duplicates().to_list()
+    logging.info(f'spisok_s_dohodom :{spisok_s_dohodom}')
+    spisok_vseh=df['biznes_yunit_nm'].drop_duplicates().to_list()
+    logging.info(f'spisok_vseh :{spisok_vseh}')
+    spisok_ce_bez_dohoda=[x for x in spisok_vseh if x not in lst_cm_cv]#ОСтавляем только CЕ
+    logging.info(f'ОСтавляем только CЕ  spisok_ce_bez_dohoda :{spisok_vseh}')
+    spisok_ce_bez_dohoda=[x for x in spisok_ce_bez_dohoda if x not in spisok_s_dohodom]#Оставляем только без
+    logging.info(f'ОСтавляем только CЕ  spisok_s_dohodom :{spisok_ce_bez_dohoda}')
+
+    #####---------------------------------
     df_valov_pribil.rename(columns={"vid": "gruppa_nm"}, inplace=True)
     df_valov_pribil["summa"] = np.where(
         df_valov_pribil["gruppa_nm"] == "СЕБЕСТОИМОСТЬ",
@@ -656,13 +742,82 @@ def calculated_metrics(df):
     df_oper_pribil = pd.concat([df_oper_pribil, df_valov_pribil], axis=0)
     df_oper_pribil = df_oper_pribil[["dtm", "vid", "biznes_yunit_nm", "summa"]]
     df_oper_pribil.rename(columns={"vid": "gruppa_nm"}, inplace=True)
+    logging.info(f'spisok_ce_bez_dohoda :{spisok_ce_bez_dohoda}')
+    df_oper_pribil=df_oper_pribil.loc[~(df_oper_pribil['biznes_yunit_nm'].isin(spisok_ce_bez_dohoda))]
     df_oper_pribil["vid"] = "ОПЕРАЦИОННАЯ ПРИБЫЛЬ"
+    ##---------------РАСХОДЫ НА НАЛОГИ И СБОРЫ
 
+    df_nalogi_i_sbori = df_oper_pribil.copy(deep=True)
+    df_nalogi_i_sbori = df_nalogi_i_sbori.loc[
+        df_nalogi_i_sbori["biznes_yunit_nm"].isin(lst_cm_cv)
+    ]
+    df_nalogi_i_sbori = df_nalogi_i_sbori.groupby(
+        ["dtm", "biznes_yunit_nm"], as_index=False
+    ).agg({"summa": "sum"})
+
+    df_nalogi_i_sbori["summa_dtm"] = (
+    df_nalogi_i_sbori["summa"]
+    .where(df_nalogi_i_sbori["summa"] > 0, 0)
+    .groupby(df_nalogi_i_sbori["dtm"])
+    .transform("sum")
+)
+    query_nalogi = f""" select sum(summa_amt)                              as nalog_amt,
+           date_trunc('month', period_dt)::date        as dtm
+    from dwh_dm.cd_bdr cb
+    where statya_byudzheta_gruppa_nm = 'РАСХОДЫ НА НАЛОГИ И СБОРЫ'
+      and biznes_yunit_dlya_pechati_nm is not null
+    group by date_trunc('month', period_dt)::date """
+    try:
+        logging.info("📊 Извлекаем данные за %s... df_nalog")
+        df_nalog = pg_hook.get_pandas_df(query_nalogi)
+    except Exception as e:
+        logging.error("Ошибка извлечения %s: %s", "df_nalog", str(e)[:500])
+        raise AirflowException(f"Ошибка извлечения df_nalog : {e}")
+    for df_c in [df_nalog,df_nalogi_i_sbori]:
+        df_c['dtm']=pd.to_datetime(df_c['dtm'],errors='coerce')
+    df_nalogi_i_sbori = pd.merge(df_nalogi_i_sbori, df_nalog, on=["dtm"], how="left")
+    df_nalogi_i_sbori['nalog_amt'] = df_nalogi_i_sbori['nalog_amt'].fillna(0)
+    df_nalogi_i_sbori['perc']=np.where(df_nalogi_i_sbori['summa']<=0,0,df_nalogi_i_sbori['summa']/df_nalogi_i_sbori['summa_dtm'])
+    df_nalogi_i_sbori["nalog"] = (
+        df_nalogi_i_sbori["perc"] * df_nalogi_i_sbori["nalog_amt"]
+    )
+    df_nalogi_i_sbori.drop(
+        columns=["summa", "summa_dtm", "perc", "nalog_amt"], inplace=True
+    )
+    df_nalogi_i_sbori.rename(columns={"nalog": "summa"}, inplace=True)
+    df_nalogi_i_sbori["vid"] = "РАСХОДЫ НА НАЛОГИ И СБОРЫ"
+    df_nalogi_i_sbori["gruppa_nm"] = "РАСХОДЫ НА НАЛОГИ И СБОРЫ"
+    #-------------------------------
+    #РАСХОДЫЙ QA 
+    df_rashodi_po_vipusku=df.copy(deep=True)
+    df_rashodi_po_vipusku = df_rashodi_po_vipusku.loc[
+            df_rashodi_po_vipusku["vid"] == "ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ"
+        ]
+    df_rashodi_po_vipusku=df_rashodi_po_vipusku.loc[~(df_rashodi_po_vipusku['gruppa_nm']=='РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ')]
+    query_rashodi_vypusk=f''' SELECT centr_nm as podgruppa_nm, biznes_yunit_nm , 'РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ' as gruppa_nm,dtm, value as perc
+FROM dwh_v_dds.ref_pl_raspredelenie_drugih where princip_raspredeleniya ='Выпуск'  '''
+    df_rashodi_vypusk=pg_hook.get_pandas_df(query_rashodi_vypusk)
+    centr_need=df_rashodi_vypusk['podgruppa_nm'].drop_duplicates().to_list()
+    df_rashodi_po_vipusku=df_rashodi_po_vipusku.loc[df_rashodi_po_vipusku['biznes_yunit_nm'].isin(centr_need)]
+    df_rashodi_po_vipusku = df_rashodi_po_vipusku.groupby(
+            ["dtm", "vid","biznes_yunit_nm"], as_index=False
+        ).agg({"summa": "sum"})
+    df_rashodi_po_vipusku.rename(columns={'biznes_yunit_nm':'podgruppa_nm','summa':'summa_rashodov'},inplace=True)
+    for df_c in [df_rashodi_po_vipusku,df_rashodi_vypusk]:
+            df_c['dtm']=pd.to_datetime(df_c['dtm'],errors='coerce')
+    df_rashodi_vypusk=pd.merge(df_rashodi_vypusk,df_rashodi_po_vipusku,on=['dtm','podgruppa_nm'],how='left')
+    df_rashodi_vypusk['summa']=df_rashodi_vypusk['summa_rashodov']*df_rashodi_vypusk['perc']
+    df_rashodi_vypusk.drop(columns=['summa_rashodov','perc'],inplace=True)
+    df_rashodi_vypusk['gruppa_nm']='РАСХОДЫ НА ДРУГИЕ БИЗНЕС-ЮНИТЫ'
+    #----------------------------------
     # ------------Обьединение
-    df_calculated = pd.concat([df_valov_pribil, df_oper_pribil], axis=0)
+    df_calculated = pd.concat(
+        [df_valov_pribil, df_oper_pribil, df_nalogi_i_sbori,df_rashodi_vypusk], axis=0
+        )
+    
     df_calculated["row_type"] = "calculated_metrics"
-
-    del df_valov_pribil, df_oper_pribil
+    
+    del df_valov_pribil, df_oper_pribil, df_nalogi_i_sbori, df_ce, df_nalog,df_rashodi_vypusk
     return df_calculated
 
 
@@ -691,6 +846,9 @@ def process_all_months(**context):
             "Итоговый DataFrame пуст — целевая таблица не будет изменена"
         )
     df_calculated_metrics = calculated_metrics(result_df)
+    ######ФоНД недвижимости -хотят видить доходы в прочие доходы , хотят видить как ДОХОД.
+    cond=[(result_df['vid']=='ИТОГО ОПЕРАЦИОННЫЕ РАСХОДЫ')&(result_df['biznes_yunit_nm']=='Фонд Недвижимости')&(result_df['gruppa_nm']=='ПРОЧИЕ ДОХОДЫ')]
+    result_df['vid']=np.select(cond,['ДОХОДЫ'],result_df['vid'])
     result_df = pd.concat([result_df, df_calculated_metrics], axis=0)
     logging.info("=" * 60)
     logging.info(

@@ -17,6 +17,12 @@ sources:
     name: spr_centr_bu
   - identifier: pl_raspredelenie_drugih
     name: pl_raspredelenie_drugih
+  - identifier: out_spr_cities_static
+    name: out_spr_cities_static
+  - identiier: out_spr_salary
+    name: out_spr_salary
+  - identifier: health_metrics_manual_measures
+    name: health_metrics_manual_measures
 - name: dwh_buh
   database: dwh
   schema: dwh_buh

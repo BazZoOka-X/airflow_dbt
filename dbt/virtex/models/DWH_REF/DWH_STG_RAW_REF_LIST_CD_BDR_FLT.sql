@@ -5,6 +5,7 @@
         alias = 'REF_LIST_CD_BDR_FLT',
         materialized = 'incremental',
         unique_key = 'snapshot_date',
+        tags=['ref'],
         incremental_strategy = 'upsert',
         post_hook = "delete from {{ this }} where snapshot_date < to_date('{{ var('execution_date') }}','YYYY-MM-DD') - interval '5' day",
         meta_schema_name = 'DWH_TEST',

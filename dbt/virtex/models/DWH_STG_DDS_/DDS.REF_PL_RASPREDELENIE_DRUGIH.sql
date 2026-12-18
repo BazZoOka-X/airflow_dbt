@@ -9,6 +9,7 @@
         temporary_schema = 'TEMP',
         snapshot_source = 'REF_PL_RASPREDELENIE_DRUGIH',
         sequence_name='DWH_MD_LOAD_ID_SEQ',
+        tags=['ref'],
         primary_key_list=[ 'PRINCIP_RASPREDELENIYA','CENTR_NM', 'BIZNES_YUNIT_NM',  'DTM'],
         date_load = "'"~var('execution_date')~"'",
         excluded_columns = ['snapshot_date']

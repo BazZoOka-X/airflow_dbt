@@ -6,6 +6,7 @@
         materialized = 'incremental',
         unique_key = 'snapshot_date',
         incremental_strategy = 'upsert',
+        tags=['ref'],
         post_hook = "delete from {{ this }} where snapshot_date < to_date('{{ var('execution_date') }}','YYYY-MM-DD') - interval '5' day",
         meta_schema_name = 'DWH_TEST',
         meta_table_name = 'DWH_MD',

@@ -7,6 +7,7 @@
         meta_schema_name='DWH_MD',
         meta_table_name='TASK_LOAD_STAT_DATA',
         temporary_schema = 'TEMP',
+        tags=['ref'],
         snapshot_source = 'REF_SPR_CENTR_BU',
         sequence_name='DWH_MD_LOAD_ID_SEQ',
         primary_key_list=['BIZNES_YUNIT_NM'],

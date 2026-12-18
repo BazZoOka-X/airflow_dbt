@@ -2,6 +2,7 @@
     config(
         materialized = 'view',
         schema='V_DDS',
+        tags=['ref'],
         alias = 'REF_PL_VID_PRODUCTSII_PO_BU'
     )
 }}
